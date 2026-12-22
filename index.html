@@ -308,6 +308,17 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
 .footer-text{font-size:12px;color:var(--dim);line-height:1.7}
 .footer-text strong{color:var(--muted);font-weight:600}
 .footer-ops{display:flex;gap:8px;flex-wrap:wrap}
+.share-panel{margin-top:18px;padding-top:16px;border-top:1px solid rgba(245,158,11,.18)}
+.share-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.share-title{font-size:13px;font-weight:600;color:var(--amber);letter-spacing:.3px}
+.share-status{font-size:11px;color:var(--dim)}
+.share-status.ok{color:var(--emerald)}
+.share-status.err{color:#fda4af}
+.share-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.share-key{flex:1;min-width:170px;max-width:280px;font-family:var(--mono)}
+.share-link{font-size:11px;color:var(--dim);margin-top:8px;word-break:break-all;line-height:1.5}
+.share-link a{color:var(--amber);text-decoration:none}
+.share-link a:hover{text-decoration:underline}
 
 /* ---------- 弹窗 ---------- */
 .modal-mask{
@@ -467,6 +478,20 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
         <button class="btn btn-sm btn-danger" id="btnReset">重置示例</button>
       </div>
     </div>
+    <div class="share-panel">
+      <div class="share-head">
+        <span class="share-title">☁ 多端自动同步</span>
+        <span class="share-status" id="shareStatus">未连接共享存档</span>
+      </div>
+      <div class="share-row">
+        <input class="input share-key" id="shareKey" placeholder="分享标识，如 df-a1b2c3" autocomplete="off">
+        <button class="btn btn-sm btn-primary" id="btnShareCreate">新建共享</button>
+        <button class="btn btn-sm" id="btnShareLoad">载入共享</button>
+        <button class="btn btn-sm" id="btnShareSave">保存到共享</button>
+        <button class="btn btn-sm" id="btnShareCopy">复制分享链接</button>
+      </div>
+      <div class="share-link" id="shareLink"></div>
+    </div>
   </section>
 </main>
 
@@ -618,6 +643,8 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
     try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
     catch(e){ toast('本地保存失败：存储空间不足或被禁用','err'); }
     render();
+    localRev++;
+    if(currentShareKey && !applyingCloud) scheduleCloudSync();
   }
   function totalCodes(){ return data.reduce((n,g)=>n+g.codes.length,0); }
 
@@ -626,6 +653,12 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
   let activeCat = '全部';
   let editing = null;         // {mode, gunId, codeId} 或 null
   let confirmAction = null, confirmDescRaw = '';
+  let currentShareKey = '';   // 当前绑定的云端共享标识
+  let applyingCloud = false;  // 正在载入云端数据，避免触发回写
+  let syncTimer = null;       // 自动同步防抖
+  let localRev = 0;           // 本地数据修订号（判断是否有未上传的修改）
+  let syncedRev = 0;          // 已与云端同步到的修订号
+  let uploading = false;      // 正在上传云端
 
   const $ = id => document.getElementById(id);
   let data = load();
@@ -933,6 +966,210 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
   $('btnReset').onclick=()=>{
     askDeleteConfirm('重置为示例数据','当前所有枪械与改枪码将被覆盖，确定继续吗？',()=>{ save(seedData()); toast('已恢复示例数据'); });
   };
+
+  /* ---------- 多端自动同步（Supabase） ---------- */
+  const SB_URL = 'https://coiwnvenxviwndeqggek.supabase.co';
+  const SB_KEY = 'sb_publishable_uTRpKFV6hCNO7z7pwH9K5Q_xOxaBaSp';
+  const SB_TABLE = 'gun_gungun';
+  const DEFAULT_SHARE_KEY = 'delta-gun-codes-main'; // 所有终端默认共用同一份云端存档
+
+  function sbHeaders(extra){
+    return Object.assign({ apikey:SB_KEY, Authorization:'Bearer '+SB_KEY, 'Content-Type':'application/json' }, extra||{});
+  }
+  async function sbRequest(path, opts){
+    const o = opts||{};
+    const r = await fetch(SB_URL+'/rest/v1/'+path, {
+      method:o.method||'GET',
+      headers:sbHeaders(o.headers),
+      body:o.body
+    });
+    const text = await r.text();
+    let body = null;
+    try{ body = text ? JSON.parse(text) : null; }catch(e){}
+    if(!r.ok) throw new Error((body && (body.message||body.error)) || ('HTTP '+r.status));
+    return body;
+  }
+  async function cloudGet(key){
+    const rows = await sbRequest(SB_TABLE+'?save_key=eq.'+encodeURIComponent(key)+'&select=id,save_key,save_data,created_at&limit=1');
+    return (Array.isArray(rows) && rows.length) ? rows[0] : null;
+  }
+  async function cloudPut(key, payload){
+    const row = await cloudGet(key);
+    if(row){
+      await sbRequest(SB_TABLE+'?save_key=eq.'+encodeURIComponent(key), {
+        method:'PATCH', headers:{'Prefer':'return=representation'}, body:JSON.stringify({save_data:payload})
+      });
+      return 'update';
+    }
+    await sbRequest(SB_TABLE, {
+      method:'POST', headers:{'Prefer':'return=representation'}, body:JSON.stringify({save_key:key, save_data:payload})
+    });
+    return 'insert';
+  }
+  function normalizeCloudData(raw){
+    const arr = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.guns) ? raw.guns : null);
+    if(!arr) throw new Error('云端存档格式不正确');
+    return arr.filter(g=>g&&g.gun&&Array.isArray(g.codes)).map(g=>({
+      id:g.id||uid(), gun:String(g.gun), cat:String(g.cat||'其他'),
+      codes:g.codes.filter(c=>c&&c.code).map(c=>({id:c.id||uid(),title:String(c.title||'未命名方案'),code:String(c.code),note:String(c.note||''),date:String(c.date||today())}))
+    }));
+  }
+  function shareUrl(key){
+    try{
+      const u = new URL(window.location.href);
+      u.searchParams.set('share', key);
+      u.hash = '';
+      return u.toString();
+    }catch(e){ return '?share=' + encodeURIComponent(key); }
+  }
+  function nowTime(){
+    try{ return new Date().toLocaleTimeString('zh-CN',{hour12:false}); }catch(e){ return ''; }
+  }
+  function setShareStatus(msg, cls){
+    const el = $('shareStatus');
+    el.textContent = msg;
+    el.className = 'share-status' + (cls ? ' '+cls : '');
+  }
+  function refreshShareUI(){
+    const key = currentShareKey;
+    const link = $('shareLink');
+    if(key){
+      const url = shareUrl(key);
+      link.innerHTML = '所有终端打开同一页面即自动共享这份存档，改动会自动上传、其它终端刷新或等待数秒自动更新。<br>分享链接：<a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(url)+'</a>';
+    }else{
+      link.textContent = '正在连接云端共享存档…';
+    }
+  }
+  function bindShare(key){
+    currentShareKey = key;
+    $('shareKey').value = key;
+    refreshShareUI();
+  }
+  function scheduleCloudSync(){
+    clearTimeout(syncTimer);
+    setShareStatus('有改动，等待同步…');
+    syncTimer = setTimeout(()=>{ syncToCloud(); }, 400);
+  }
+  async function syncToCloud(){
+    if(!currentShareKey) return;
+    clearTimeout(syncTimer);
+    syncTimer = null;
+    if(uploading){ syncTimer=setTimeout(()=>syncToCloud(),300); return; }
+    const rev = localRev;
+    uploading = true;
+    try{
+      await cloudPut(currentShareKey, data);
+      syncedRev = rev;
+      setShareStatus('已自动上传 · '+nowTime(), 'ok');
+    }catch(e){
+      setShareStatus('同步失败：'+e.message, 'err');
+    }finally{
+      uploading = false;
+      if(localRev > syncedRev && !syncTimer) scheduleCloudSync();
+    }
+  }
+  function isEditing(){
+    try{ return !!document.querySelector('.modal-mask.open'); }catch(e){ return false; }
+  }
+  // 从云端拉取最新内容并自动更新界面；仅在本地无未上传改动、且未打开编辑弹窗时覆盖
+  async function pullCloud(opts){
+    const o = opts||{};
+    if(!currentShareKey || (!o.force && (localRev > syncedRev || uploading || isEditing()))) return;
+    try{
+      const row = await cloudGet(currentShareKey);
+      if(!row){
+        if(o.init){ await cloudPut(currentShareKey, data); syncedRev=localRev; setShareStatus('已初始化共享 · '+nowTime(),'ok'); }
+        return;
+      }
+      const clean = normalizeCloudData(row.save_data);
+      if(JSON.stringify(clean) === JSON.stringify(data)){
+        if(o.init){ syncedRev=localRev; setShareStatus('已连接云端共享 · '+nowTime(),'ok'); }
+        return;
+      }
+      applyingCloud = true;
+      try{ save(clean); }
+      finally{ applyingCloud = false; }
+      syncedRev = localRev;
+      setShareStatus('已自动获取最新 · '+nowTime(),'ok');
+      if(!o.silent) toast('已自动同步其他终端的最新修改');
+    }catch(e){
+      if(o.init) setShareStatus('云端连接失败，暂用本地数据','err');
+    }
+  }
+  async function loadShared(key, silent){
+    const row = await cloudGet(key);
+    if(!row) throw new Error('未找到分享标识「'+key+'」');
+    const clean = normalizeCloudData(row.save_data);
+    applyingCloud = true;
+    try{ save(clean); }
+    finally{ applyingCloud = false; }
+    syncedRev = localRev;
+    bindShare(key);
+    setShareStatus('已载入云端共享 · 共 '+totalCodes()+' 套方案 · '+nowTime(), 'ok');
+    if(!silent) toast('云端共享存档已载入，共 '+totalCodes()+' 套方案');
+  }
+  function copyShareText(text){
+    const done = ()=>toast('分享链接已复制');
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done));
+    }else fallbackCopy(text,done);
+  }
+  function newShareKey(){
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let s = '';
+    for(let i=0;i<6;i++) s += chars[Math.floor(Math.random()*chars.length)];
+    return 'df-'+s;
+  }
+  $('btnShareCreate').onclick=async()=>{
+    const key = ($('shareKey').value.trim() || newShareKey()).replace(/\s+/g,'');
+    if(!/^[A-Za-z0-9_-]{2,64}$/.test(key)){ setShareStatus('分享标识只能包含字母、数字、-、_（2~64位）','err'); return; }
+    setShareStatus('正在创建共享存档…');
+    try{
+      const exists = await cloudGet(key);
+      if(exists){ setShareStatus('该标识已存在，请换一个或点「载入共享」','err'); return; }
+      await cloudPut(key, data);
+      bindShare(key);
+      syncedRev = localRev;
+      setShareStatus('共享已创建 · '+key+' · '+nowTime(), 'ok');
+      toast('云端共享存档已创建');
+    }catch(e){ setShareStatus('创建失败：'+e.message,'err'); toast('创建共享失败：'+e.message,'err'); }
+  };
+  $('btnShareLoad').onclick=async()=>{
+    const key = $('shareKey').value.trim();
+    if(!key){ setShareStatus('请先输入分享标识','err'); return; }
+    setShareStatus('正在载入云端存档…');
+    try{ await loadShared(key,false); }
+    catch(e){ setShareStatus(e.message,'err'); toast(e.message,'err'); }
+  };
+  $('btnShareSave').onclick=async()=>{
+    const key = $('shareKey').value.trim() || currentShareKey;
+    if(!key){ setShareStatus('请先新建共享或输入分享标识','err'); return; }
+    setShareStatus('正在保存到云端…');
+    try{
+      const act = await cloudPut(key, data);
+      bindShare(key);
+      syncedRev = localRev;
+      setShareStatus((act==='update'?'已更新共享':'已创建共享')+' · '+nowTime(),'ok');
+      toast('已保存到云端共享存档');
+    }catch(e){ setShareStatus('保存失败：'+e.message,'err'); toast('保存失败：'+e.message,'err'); }
+  };
+  $('btnShareCopy').onclick=()=>{
+    const key = $('shareKey').value.trim() || currentShareKey;
+    if(!key){ setShareStatus('请先新建共享或输入分享标识','err'); return; }
+    copyShareText(shareUrl(key));
+  };
+  (async function initAutoSync(){
+    let urlKey='';
+    try{ urlKey = (new URLSearchParams(window.location.search).get('share') || '').trim(); }catch(e){}
+    const key = /^[A-Za-z0-9_-]{2,64}$/.test(urlKey) ? urlKey : DEFAULT_SHARE_KEY;
+    bindShare(key);
+    setShareStatus('正在连接云端…');
+    await pullCloud({init:true, silent:true, force:true});
+    // 定时自动检查云端，其它终端改动无需刷新即可看到
+    setInterval(()=>{ if(!document.hidden) pullCloud(); }, 5000);
+    document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pullCloud(); });
+    window.addEventListener('focus',()=>pullCloud());
+  })();
 
   /* ---------- 顶部背景音乐：内嵌音频，循环播放 ---------- */
   const BGM_DATA = 'data:audio/mpeg;base64,' + [
