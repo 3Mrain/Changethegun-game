@@ -98,7 +98,6 @@ body::after{
   padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.025);
 }
 .save-dot{width:7px;height:7px;border-radius:50%;background:var(--emerald);box-shadow:0 0 9px var(--emerald)}
-.lock-tag{font-size:11px;color:var(--amber);display:inline-flex;align-items:center;gap:5px}
 .audio-btn{
   display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;
   cursor:pointer;font-family:inherit;font-size:12.5px;font-weight:700;
@@ -132,6 +131,7 @@ body::after{
 }
 .btn:hover{transform:translateY(-1px);background:rgba(255,255,255,.085);border-color:rgba(255,255,255,.2)}
 .btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
 .btn-primary{
   background:linear-gradient(135deg,rgba(34,211,238,.22),rgba(96,165,250,.18));
   border-color:rgba(34,211,238,.45);color:#d8fbff;
@@ -351,15 +351,12 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
 .textarea{min-height:68px;resize:vertical;line-height:1.6}
 .select option{background:#0d121b}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.pwd-input{
-  font-family:var(--mono);font-size:17px;letter-spacing:5px;text-align:center;padding:14px;
-  border-color:rgba(251,113,133,.32);
+.step-tag{
+  display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;
+  color:#fda4af;background:rgba(251,113,133,.12);border:1px solid rgba(251,113,133,.32);
+  padding:4px 10px;border-radius:999px;margin-bottom:14px;letter-spacing:.5px;
 }
-.pwd-error{
-  color:#fda4af;font-size:12px;min-height:18px;margin-top:9px;display:flex;align-items:center;gap:6px;
-}
-.shake{animation:shake .3s}
-@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.step-tag.final{color:#fecdd3;background:rgba(251,113,133,.22);border-color:rgba(251,113,133,.55)}
 .modal-foot{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
 .notice{
   display:flex;align-items:flex-start;gap:8px;font-size:11.5px;color:var(--dim);
@@ -381,7 +378,7 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
 @media(max-width:680px){
   .wrap{padding:0 14px 60px}
   .topbar-inner{padding:12px 14px}
-  .save-badge .txt,.lock-tag,.audio-label{display:none}
+  .save-badge .txt,.audio-label{display:none}
   .audio-btn{padding:9px 11px}
   .hero{padding:26px 22px}
   .search-zone,.footer-zone{padding:18px}
@@ -408,7 +405,6 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
         <span class="audio-eq" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="audio-label" id="audioLabel">播放音乐</span>
       </button>
-      <span class="lock-tag" title="添加、修改、删除均需固定密码">🔒 管理需密码</span>
       <span class="save-badge"><span class="save-dot"></span><span class="txt">本地已保存</span></span>
       <button class="btn btn-primary" id="btnAddTop">＋ 添加改枪码</button>
     </div>
@@ -421,7 +417,7 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
   <section class="section hero cyan-zone">
     <div class="hero-kicker"><i></i> TACTICAL ARMORY · 私人改枪方案库</div>
     <h1>把好用的<span>改枪码</span>，<br>统一收进一座暗色军械库</h1>
-    <p>按枪械名称秒查全部配装方案，一键复制改枪码导入游戏。添加与修改由固定密码守护，数据自动保存在当前浏览器，离线也能用。</p>
+    <p>按枪械名称秒查全部配装方案，一键复制改枪码导入游戏。添加、修改、删除无需密码，删除需经过两次确认；数据自动保存在当前浏览器，离线也能用。</p>
     <div class="stats">
       <div class="stat"><div class="num" id="statGuns">0</div><div class="lbl">已收录枪械</div></div>
       <div class="stat"><div class="num" id="statCodes">0</div><div class="lbl">改枪码方案</div></div>
@@ -453,7 +449,7 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
   <div class="result-bar">
     <h2>配装列表 <span class="count" id="resultCount">0 项</span></h2>
     <div class="result-ops">
-      <button class="btn btn-sm btn-warn" id="btnAddList">🔒 新增方案</button>
+      <button class="btn btn-sm btn-warn" id="btnAddList">＋ 新增方案</button>
     </div>
   </div>
   <div class="grid" id="grid"></div>
@@ -462,7 +458,7 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
   <section class="section footer-zone amber-zone">
     <div class="footer-inner">
       <div class="footer-text">
-        <strong>使用说明</strong> · 添加 / 修改 / 删除均需输入固定密码 <strong>qwe123</strong>（密码内置，页面不提供修改入口）。<br>
+        <strong>使用说明</strong> · 所有操作无需密码；删除采用<strong>两次确认</strong>模式，需连续确认两次才会真正删除。<br>
         数据保存在本机浏览器 localStorage；换浏览器或清理缓存前请先导出备份。
       </div>
       <div class="footer-ops">
@@ -474,27 +470,8 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
   </section>
 </main>
 
-<!-- 密码验证弹窗：玫红深景 -->
-<div class="modal-mask" id="pwdModal">
-  <div class="modal modal-lock">
-    <div class="modal-head"><h3><span class="dot"></span><span id="pwdTitle">身份验证</span></h3><button class="modal-close" data-close>×</button></div>
-    <div class="modal-body">
-      <div class="modal-desc" id="pwdDesc">此操作会改动改枪码仓库，请输入管理密码后继续。</div>
-      <div class="field">
-        <label>管理密码</label>
-        <input class="input pwd-input" id="pwdInput" type="password" placeholder="••••••" autocomplete="off">
-      </div>
-      <div class="pwd-error" id="pwdError"></div>
-      <div class="modal-foot">
-        <button class="btn" data-close>取消</button>
-        <button class="btn btn-primary" id="pwdOk">确认验证</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <!-- 表单弹窗：琥珀深景 -->
-<div class="modal-mask" id="formModal">
+<div class="modal-mask" id="formModal" data-no-backdrop-close>
   <div class="modal modal-form">
     <div class="modal-head"><h3><span class="dot"></span><span id="formTitle">添加改枪码</span></h3><button class="modal-close" data-close>×</button></div>
     <div class="modal-body">
@@ -509,7 +486,7 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
           <div class="field">
             <label>枪械分类<span class="req">*</span></label>
             <select class="select" id="fCat"></select>
-            <div class="lock-hint" id="lockHint">🔒 已锁定该枪械，新改枪码将直接归入此枪械</div>
+            <div class="lock-hint" id="lockHint">⌖ 已定位该枪械，新改枪码将直接归入此枪械</div>
           </div>
         </div>
         <div class="field">
@@ -524,7 +501,7 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
           <label>备注 / 配件思路</label>
           <textarea class="textarea" id="fNote" placeholder="可选：枪口、握把、弹匣、倍镜及适用打法"></textarea>
         </div>
-        <div class="notice">💡 提示：枪械名称匹配时会展示该枪械下的全部方案；改枪码请保留游戏导出的原始文本。</div>
+        <div class="notice">💡 提示：枪械名称匹配时会展示该枪械下的全部方案；改枪码请保留游戏导出的原始文本。点击弹窗外空白不会退出，请点「取消」或右上角「×」关闭。</div>
         <div class="modal-foot">
           <button type="button" class="btn" data-close>取消</button>
           <button type="submit" class="btn btn-primary" id="formSubmit">保存方案</button>
@@ -534,15 +511,31 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
   </div>
 </div>
 
-<!-- 确认弹窗 -->
+<!-- 删除确认 · 第 1 次 -->
 <div class="modal-mask" id="confirmModal">
   <div class="modal modal-lock">
     <div class="modal-head"><h3><span class="dot"></span><span id="confirmTitle">确认操作</span></h3><button class="modal-close" data-close>×</button></div>
     <div class="modal-body">
+      <div class="step-tag">第 1 次确认 / 共 2 次</div>
       <div class="modal-desc" id="confirmDesc"></div>
       <div class="modal-foot">
         <button class="btn" data-close>取消</button>
-        <button class="btn btn-danger" id="confirmOk">确认删除</button>
+        <button class="btn btn-danger" id="confirmOk">继续确认（第 1 次）</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 删除确认 · 第 2 次（重复确认后才真正执行） -->
+<div class="modal-mask" id="confirmModal2">
+  <div class="modal modal-lock">
+    <div class="modal-head"><h3><span class="dot"></span><span id="confirmTitle2">再次确认删除</span></h3><button class="modal-close" data-close>×</button></div>
+    <div class="modal-body">
+      <div class="step-tag final">⚠️ 第 2 次确认 / 最后一次</div>
+      <div class="modal-desc" id="confirmDesc2"></div>
+      <div class="modal-foot">
+        <button class="btn" data-close>取消</button>
+        <button class="btn btn-danger" id="confirmOk2">确认删除（第 2 次）</button>
       </div>
     </div>
   </div>
@@ -556,8 +549,6 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
 (function(){
   'use strict';
 
-  /* 固定管理密码：不可通过界面更改 */
-  const PASSWORD = ['q','w','e','1','2','3'].join('');
   const STORAGE_KEY = 'delta_force_gun_codes_v1';
 
   const CATEGORIES = [
@@ -633,9 +624,8 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
   /* ---------- 状态 ---------- */
   let query = '';
   let activeCat = '全部';
-  let pendingAction = null;   // 密码验证通过后的回调
-  let editing = null;         // {gunId, codeId} 或 {gunId} 或 null
-  let confirmAction = null;
+  let editing = null;         // {mode, gunId, codeId} 或 null
+  let confirmAction = null, confirmDescRaw = '';
 
   const $ = id => document.getElementById(id);
   let data = load();
@@ -721,41 +711,36 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
     $('grid').innerHTML = html || `<div class="empty">
       <div class="icon">⌖</div>
       <h3>${q||activeCat!=='全部'?'没有找到匹配的枪械或改枪码':'军械库还是空的'}</h3>
-      <p>${q||activeCat!=='全部'?'换个关键词试试，或清空筛选条件查看全部方案。':'点击右上角「添加改枪码」，输入管理密码后即可录入第一套方案。'}</p>
+      <p>${q||activeCat!=='全部'?'换个关键词试试，或清空筛选条件查看全部方案。':'点击右上角「添加改枪码」即可录入第一套方案。'}</p>
     </div>`;
   }
 
   /* ---------- 弹窗通用 ---------- */
   function openModal(id){ $(id).classList.add('open'); }
   function closeModal(id){ $(id).classList.remove('open'); }
-  document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeModal(b.closest('.modal-mask').id));
-  document.querySelectorAll('.modal-mask').forEach(m=>m.addEventListener('click',e=>{ if(e.target===m) m.classList.remove('open'); }));
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.querySelectorAll('.modal-mask.open').forEach(m=>m.classList.remove('open')); });
-
-  /* 密码门禁：所有写操作必须经过这里 */
-  function requirePassword(title, desc, onPass){
-    pendingAction=onPass;
-    $('pwdTitle').textContent=title||'身份验证';
-    $('pwdDesc').textContent=desc||'此操作会改动机库，请输入管理密码后继续。';
-    $('pwdInput').value='';
-    $('pwdError').textContent='';
-    openModal('pwdModal');
-    setTimeout(()=>$('pwdInput').focus(),60);
-  }
-  function submitPassword(){
-    if($('pwdInput').value===PASSWORD){
-      closeModal('pwdModal');
-      const fn=pendingAction; pendingAction=null;
-      if(fn) fn();
-    }else{
-      const box=$('pwdModal').querySelector('.modal');
-      box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
-      $('pwdError').textContent='✕ 密码错误，请重新输入';
-      $('pwdInput').value=''; $('pwdInput').focus();
+  // 拖拽选中文字后松手落在遮罩或关闭按钮上，浏览器会合成 click，需按位移过滤掉
+  let pressStart=null;
+  function markPress(x,y){ pressStart={x,y}; }
+  document.addEventListener('mousedown',e=>markPress(e.clientX,e.clientY),true);
+  document.addEventListener('touchstart',e=>{ const t=e.touches[0]; if(t) markPress(t.clientX,t.clientY); },true);
+  document.addEventListener('click',e=>{
+    const p=pressStart; pressStart=null;
+    if(p && (Math.abs(e.clientX-p.x)>5 || Math.abs(e.clientY-p.y)>5)){
+      e.stopPropagation(); e.preventDefault();
     }
-  }
-  $('pwdOk').onclick=submitPassword;
-  $('pwdInput').addEventListener('keydown',e=>{ if(e.key==='Enter') submitPassword(); });
+  },true);
+  document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeModal(b.closest('.modal-mask').id));
+  document.querySelectorAll('.modal-mask').forEach(m=>{
+    m.addEventListener('mousedown',e=>{ m._downOnMask=(e.target===m); });
+    m.addEventListener('click',e=>{
+      if(e.target===m && m._downOnMask && !m.hasAttribute('data-no-backdrop-close')) m.classList.remove('open');
+      m._downOnMask=false;
+    });
+  });
+  // 编辑/创建表单禁止点击遮罩或按 Esc 误退出，只能点「取消 / ×」或保存
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape') document.querySelectorAll('.modal-mask.open:not([data-no-backdrop-close])').forEach(m=>m.classList.remove('open'));
+  });
 
   /* ---------- 表单：添加 / 修改方案 ---------- */
   $('fCat').innerHTML=CATEGORIES.map(c=>'<option value="'+esc(c.name)+'">'+esc(c.name)+'</option>').join('');
@@ -820,15 +805,25 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
     editing=null; closeModal('formModal');
   });
 
-  /* ---------- 删除确认 ---------- */
-  function askConfirm(title, desc, onYes){
-    $('confirmTitle').textContent=title;
-    $('confirmDesc').textContent=desc;
+  /* ---------- 删除重复确认：必须连续确认 2 次才真正执行 ---------- */
+  function askDeleteConfirm(title, desc, onYes){
     confirmAction=onYes;
+    confirmDescRaw=desc;
+    $('confirmTitle').textContent=title;
+    $('confirmDesc').textContent=desc+' 点击「继续确认」后，还需进行第 2 次确认才会真正执行。';
     openModal('confirmModal');
   }
   $('confirmOk').onclick=()=>{
     closeModal('confirmModal');
+    $('confirmDesc2').textContent=confirmDescRaw+' ⚠️ 这是最后一次确认，点击后将永久生效，无法撤销。';
+    const btn=$('confirmOk2');
+    btn.disabled=true;
+    openModal('confirmModal2');
+    setTimeout(()=>{ btn.disabled=false; },600); // 防止双击穿透误删
+  };
+  $('confirmOk2').onclick=()=>{
+    if($('confirmOk2').disabled) return;
+    closeModal('confirmModal2');
     const fn=confirmAction; confirmAction=null;
     if(fn) fn();
   };
@@ -839,7 +834,7 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
     if(addTo){
       const gid=addTo.getAttribute('data-add-to');
       const g=data.find(x=>x.id===gid);
-      requirePassword('密码验证 · 增加改枪码','为「'+(g?g.gun:'该枪械')+'」增加新改枪码需要输入管理密码。',()=>openForm('addToGun',gid));
+      openForm('addToGun',gid);
       return;
     }
     const copyBtn=e.target.closest('[data-copy]');
@@ -854,34 +849,31 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
     const ec=e.target.closest('[data-edit-code]');
     if(ec){
       const [gid,cid]=ec.getAttribute('data-edit-code').split('|');
-      requirePassword('密码验证 · 修改方案','修改改枪码需要输入管理密码，验证通过后才能编辑。',()=>openForm('editCode',gid,cid));
+      openForm('editCode',gid,cid);
       return;
     }
     const eg=e.target.closest('[data-edit-gun]');
     if(eg){
       const gid=eg.getAttribute('data-edit-gun');
-      requirePassword('密码验证 · 编辑枪械','修改枪械名称或分类需要输入管理密码。',()=>openForm('editGun',gid));
+      openForm('editGun',gid);
       return;
     }
     const dc=e.target.closest('[data-del-code]');
     if(dc){
       const [gid,cid]=dc.getAttribute('data-del-code').split('|');
-      requirePassword('密码验证 · 删除方案','删除改枪码需要输入管理密码，删除后不可恢复。',()=>{
-        askConfirm('删除改枪码方案','确定要删除这套改枪码吗？此操作不可撤销。',()=>{
-          save(data.map(g=>g.id===gid?{...g,codes:g.codes.filter(c=>c.id!==cid)}:g).filter(g=>g.codes.length));
-          toast('方案已删除');
-        });
+      const g=data.find(x=>x.id===gid), c=g&&g.codes.find(x=>x.id===cid);
+      askDeleteConfirm('删除改枪码方案','确定要删除「'+(g?g.gun:'该枪械')+'」下的方案「'+(c?c.title:'该方案')+'」吗？此操作不可撤销。',()=>{
+        save(data.map(g=>g.id===gid?{...g,codes:g.codes.filter(c=>c.id!==cid)}:g).filter(g=>g.codes.length));
+        toast('方案已删除');
       });
       return;
     }
     const dg=e.target.closest('[data-del-gun]');
     if(dg){
       const gid=dg.getAttribute('data-del-gun');
-      requirePassword('密码验证 · 删除枪械','删除整把枪械及其全部改枪码需要输入管理密码。',()=>{
-        const g=data.find(x=>x.id===gid);
-        askConfirm('删除整把枪械','确定删除「'+(g?g.gun:'该枪械')+'」及其全部改枪码吗？此操作不可撤销。',()=>{
-          save(data.filter(x=>x.id!==gid)); toast('枪械及其方案已删除');
-        });
+      const g=data.find(x=>x.id===gid);
+      askDeleteConfirm('删除整把枪械','确定删除「'+(g?g.gun:'该枪械')+'」及其全部 '+(g?g.codes.length:0)+' 套改枪码吗？此操作不可撤销。',()=>{
+        save(data.filter(x=>x.id!==gid)); toast('枪械及其方案已删除');
       });
     }
   });
@@ -892,22 +884,15 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
     ta.remove();
   }
 
-  /* 弹窗关闭时清理编辑态 */
+  /* 通过「取消 / ×」关闭表单时清理编辑态 */
   $('formModal').addEventListener('click',e=>{
-    if(e.target.closest('[data-close]')||e.target===$('formModal')){
-      $('fTitle').required=true; $('fCode').required=true; editing=null;
-    }
-  });
-  document.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && $('formModal').classList.contains('open')){
+    if(e.target.closest('[data-close]')){
       $('fTitle').required=true; $('fCode').required=true; editing=null;
     }
   });
 
   /* ---------- 顶部 / 列表添加 ---------- */
-  function addFlow(){
-    requirePassword('密码验证 · 添加方案','添加新的枪械或改枪码需要输入管理密码，验证通过后才能填写。',()=>openForm('add',null,null));
-  }
+  function addFlow(){ openForm('add',null,null); }
   $('btnAddTop').onclick=addFlow;
   $('btnAddList').onclick=addFlow;
 
@@ -927,7 +912,7 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     toast('备份文件已导出');
   };
-  $('btnImport').onclick=()=>requirePassword('密码验证 · 导入备份','导入会覆盖当前全部数据，请输入管理密码。',()=>$('importFile').click());
+  $('btnImport').onclick=()=>$('importFile').click();
   $('importFile').addEventListener('change',e=>{
     const file=e.target.files[0]; if(!file) return;
     const reader=new FileReader();
@@ -945,9 +930,9 @@ mark{background:rgba(168,85,247,.32);color:#f5d0fe;border-radius:3px;padding:0 2
     };
     reader.readAsText(file,'utf-8');
   });
-  $('btnReset').onclick=()=>requirePassword('密码验证 · 重置示例','重置将清空当前所有数据并恢复初始示例，请输入管理密码。',()=>{
-    askConfirm('重置为示例数据','当前所有枪械与改枪码将被覆盖，确定继续吗？',()=>{ save(seedData()); toast('已恢复示例数据'); });
-  });
+  $('btnReset').onclick=()=>{
+    askDeleteConfirm('重置为示例数据','当前所有枪械与改枪码将被覆盖，确定继续吗？',()=>{ save(seedData()); toast('已恢复示例数据'); });
+  };
 
   /* ---------- 顶部背景音乐：内嵌音频，循环播放 ---------- */
   const BGM_DATA = 'data:audio/mpeg;base64,' + [
